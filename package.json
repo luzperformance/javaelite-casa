@@ -1,0 +1,24 @@
+{
+  "name": "javaelite-casa",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Casa 3D em blocos onde o personagem vai até o PC para abrir os estudos do JavaElite.",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "typescript": "5.9.3",
+    "vite": "8.0.13"
+  }
+}

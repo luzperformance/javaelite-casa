@@ -1,0 +1,80 @@
+/* Paleta compartilhada com o JavaElite: navy, dourado e gelo. */
+:root {
+  --luz-navy: #0d1f33;
+  --luz-gold: #c9a44a;
+  --bg: var(--luz-navy);
+  --ink: #e7edf5;
+  --quiet: #a0aec0;
+  --accent-game: var(--luz-gold);
+  --line: rgba(255, 255, 255, .09);
+  --glass: rgba(255, 255, 255, .06);
+  --glass-strong: rgba(255, 255, 255, .1);
+  --glass-border: rgba(255, 255, 255, .12);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, .18);
+  --ease: cubic-bezier(.32, .72, 0, 1);
+  --text-scale: 1;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100dvh; background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif; font-size: 15px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+button, a { font: inherit; }
+button { cursor: pointer; }
+a { text-decoration: none; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { line-height: 1.14; }
+:focus-visible { outline: 2px solid var(--accent-game); outline-offset: 3px; }
+h1[tabindex="-1"]:focus { outline: none; }
+[hidden] { display: none !important; }
+.subtle { color: var(--quiet); font-size: .79rem; }
+.eyebrow { color: var(--quiet); font-size: .688rem; font-weight: 600; letter-spacing: .12em; }
+.icon-button { width: 44px; height: 44px; flex: 0 0 44px; border: 1px solid var(--glass-border); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: rgba(235, 240, 245, .78); background: var(--glass); font-size: 1.4rem; }
+.icon-button:hover { background: var(--glass-strong); color: var(--ink); }
+.button { display: inline-flex; justify-content: center; align-items: center; gap: 12px; border: 1px solid transparent; border-radius: 999px; padding: 14px 21px; min-height: 48px; font-size: .85rem; font-weight: 650; line-height: 1.4; text-align: center; }
+.button.primary { color: #0d1f33; background: #d4b55a; border-color: rgba(201, 164, 74, .35); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 10px 28px -10px rgba(201, 164, 74, .6); }
+.button.secondary { background: var(--glass); border-color: var(--glass-border); color: var(--ink); }
+.button.secondary:hover { background: var(--glass-strong); }
+.text-button { border: 0; background: none; color: var(--accent-game); padding: 10px 0; display: inline-flex; align-items: center; gap: 10px; font-size: .8rem; }
+.text-button:hover { color: #f0e1bd; }
+.menu-item { display: flex; align-items: center; gap: 16px; padding: 10px 14px; border: 1px solid transparent; border-radius: 14px; min-height: 44px; background: none; color: rgba(235, 240, 245, .8); font-size: .89rem; text-align: left; }
+.menu-item:hover { border-color: var(--glass-border); background: var(--glass); color: var(--ink); }
+.casa-pc { width: 640px; max-width: calc(100vw - 32px); max-height: calc(100dvh - 48px); padding: 30px; color: var(--ink); background: rgba(20, 42, 66, .96); border: 1px solid var(--glass-border); border-radius: 28px; box-shadow: var(--glass-highlight), 0 40px 120px -20px rgba(0, 0, 0, .8); }
+.casa-pc::backdrop { background: rgba(3, 6, 9, .55); backdrop-filter: blur(12px); }
+.dialog-heading { display: flex; gap: 20px; align-items: center; justify-content: space-between; margin-bottom: 25px; }
+.dialog-heading .eyebrow { color: var(--accent-game); font-size: 11px; }
+.dialog-heading h2 { font-size: 27px; font-weight: 700; letter-spacing: -.02em; margin-top: 8px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Casa 3D: cômodo de blocos com o PC que abre os estudos. */
+.casa-screen { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; padding: 18px; min-height: 100dvh; }
+.casa-stage-wrap { position: relative; min-height: 420px; border: 1px solid var(--glass-border); border-radius: 22px; overflow: hidden; background: #14213a; }
+.casa-stage { position: absolute; inset: 0; touch-action: none; }
+.casa-stage:focus-visible { outline-offset: -4px; }
+.casa-canvas { display: block; width: 100%; height: 100%; }
+.casa-stage-note { position: absolute; inset: auto 16px 16px; padding: 12px 14px; border-radius: 12px; background: rgba(13, 31, 51, .85); color: var(--ink); }
+.casa-hover-tag { position: absolute; top: 14px; left: 14px; padding: 6px 12px; border-radius: 999px; background: rgba(13, 31, 51, .85); color: var(--accent-game); font-weight: 600; pointer-events: none; }
+.casa-panel { display: flex; flex-direction: column; gap: 16px; padding: 20px; border: 1px solid var(--glass-border); border-radius: 22px; background: var(--glass); }
+.casa-panel h1 { font-size: 1.5rem; }
+.casa-panel h2 { font-size: 0.86rem; margin-bottom: 8px; }
+.casa-panel h2 span { color: var(--accent-game); }
+.casa-open-pc { justify-content: center; }
+.casa-meter { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 10px; font-size: 0.8rem; }
+.casa-meter progress { width: 100%; height: 8px; appearance: none; border: 0; border-radius: 999px; overflow: hidden; background: var(--glass-strong); }
+.casa-meter progress::-webkit-progress-bar { background: var(--glass-strong); }
+.casa-meter progress::-webkit-progress-value { background: var(--accent-game); border-radius: 999px; }
+.casa-meter progress::-moz-progress-bar { background: var(--accent-game); border-radius: 999px; }
+.casa-objects { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.casa-objects .menu-item { width: 100%; }
+.casa-objects small { color: var(--quiet); }
+.casa-message { min-height: 1.6em; color: var(--accent-game); }
+.casa-back { margin-top: auto; }
+.casa-pc-section { display: grid; gap: 8px; justify-items: start; padding: 14px 0; border-top: 1px solid var(--line); }
+.casa-pc-section h3 { font-size: 0.95rem; }
+.casa-pc-section p { color: var(--quiet); }
+.casa-issues { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; width: 100%; }
+.casa-issues a { display: flex; align-items: center; gap: 8px; color: var(--ink); padding: 6px 0; }
+.casa-issues a:hover { color: var(--accent-game); }
+.casa-issues a span { color: var(--accent-game); font-variant-numeric: tabular-nums; min-width: 40px; }
+@media (max-width: 860px) {
+  .casa-screen { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  .casa-stage-wrap { min-height: 0; aspect-ratio: 4 / 3; max-height: 62dvh; }
+}
