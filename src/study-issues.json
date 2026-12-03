@@ -1,0 +1,10 @@
+{
+  "repo": "luzperformance/JavaElite",
+  "issues": [
+    { "number": 195, "title": "Sockets e protocolo HTTP/1.1 na mão" },
+    { "number": 201, "title": "Concorrência: de uma thread ao pool fixo, medido com JMeter" },
+    { "number": 227, "title": "Quarkus: do container ao Dev Services (aulas 1 a 3)" },
+    { "number": 243, "title": "JDBC com MySQL no Docker: do docker-compose ao PreparedStatement e transações" },
+    { "number": 246, "title": "Coleções e generics: os 10 cards do Módulo 2 em labs no IntelliJ" }
+  ]
+}

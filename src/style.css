@@ -52,6 +52,12 @@ h1[tabindex="-1"]:focus { outline: none; }
 .casa-canvas { display: block; width: 100%; height: 100%; }
 .casa-stage-note { position: absolute; inset: auto 16px 16px; padding: 12px 14px; border-radius: 12px; background: rgba(13, 31, 51, .85); color: var(--ink); }
 .casa-hover-tag { position: absolute; top: 14px; left: 14px; padding: 6px 12px; border-radius: 999px; background: rgba(13, 31, 51, .85); color: var(--accent-game); font-weight: 600; pointer-events: none; }
+.casa-toast { position: absolute; top: 14px; right: 14px; max-width: min(340px, calc(100% - 28px)); padding: 10px 14px; border: 1px solid var(--glass-border); border-radius: 14px; background: rgba(13, 31, 51, .88); color: var(--ink); font-size: .84rem; box-shadow: 0 12px 32px -14px rgba(0, 0, 0, .7); pointer-events: none; transition: opacity .3s var(--ease), transform .3s var(--ease); }
+.casa-toast[data-visible="false"] { opacity: 0; transform: translateY(-6px); }
+.casa-toast[data-kind="pausa"] { border-color: rgba(201, 164, 74, .45); color: #f0e1bd; }
+.casa-turn-buttons { position: absolute; bottom: 12px; right: 12px; display: flex; gap: 6px; }
+.casa-turn { min-height: 36px; padding: 6px 12px; border: 1px solid var(--glass-border); border-radius: 999px; background: rgba(13, 31, 51, .85); color: var(--ink); font-size: .8rem; font-weight: 600; }
+.casa-turn:hover { color: var(--accent-game); }
 .casa-panel { display: flex; flex-direction: column; gap: 16px; padding: 20px; border: 1px solid var(--glass-border); border-radius: 22px; background: var(--glass); }
 .casa-panel h1 { font-size: 1.5rem; }
 .casa-panel h2 { font-size: 0.86rem; margin-bottom: 8px; }
@@ -74,7 +80,40 @@ h1[tabindex="-1"]:focus { outline: none; }
 .casa-issues a { display: flex; align-items: center; gap: 8px; color: var(--ink); padding: 6px 0; }
 .casa-issues a:hover { color: var(--accent-game); }
 .casa-issues a span { color: var(--accent-game); font-variant-numeric: tabular-nums; min-width: 40px; }
+.casa-issues li { display: grid; gap: 2px; }
+.casa-issue-status { display: grid; grid-template-columns: auto auto minmax(60px, 1fr); align-items: center; gap: 10px; padding-left: 48px; font-size: .78rem; color: var(--quiet); }
+.casa-issue-status b { font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--glass-strong); color: var(--ink); }
+.casa-issues li[data-state="closed"] .casa-issue-status b { background: rgba(111, 211, 154, .18); color: #8fe3b2; }
+.casa-issue-status progress { width: 100%; height: 6px; appearance: none; border: 0; border-radius: 999px; overflow: hidden; background: var(--glass-strong); }
+.casa-issue-status progress::-webkit-progress-bar { background: var(--glass-strong); }
+.casa-issue-status progress::-webkit-progress-value { background: var(--accent-game); border-radius: 999px; }
+.casa-issue-status progress::-moz-progress-bar { background: var(--accent-game); border-radius: 999px; }
+.casa-issues li[data-state="closed"] progress::-webkit-progress-value { background: #6fd39a; }
+.casa-issues li[data-state="closed"] progress::-moz-progress-bar { background: #6fd39a; }
+.casa-snapshot { font-style: italic; }
 @media (max-width: 860px) {
   .casa-screen { grid-template-columns: minmax(0, 1fr); padding: 12px; }
   .casa-stage-wrap { min-height: 0; aspect-ratio: 4 / 3; max-height: 62dvh; }
+}
+
+/* Personalizar: diálogo encostado à direita para a cena seguir visível como prévia. */
+.casa-avatar { width: 396px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 36px); margin: 18px 18px auto auto; padding: 24px; color: var(--ink); background: #142a42; border: 1px solid var(--glass-border); border-radius: 22px; box-shadow: var(--glass-highlight), 0 30px 90px -20px rgba(0, 0, 0, .8); }
+.casa-avatar::backdrop { background: rgba(3, 6, 9, .2); }
+.casa-avatar .dialog-heading { margin-bottom: 14px; }
+.casa-avatar-body { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 14px; align-items: start; }
+.casa-avatar-preview { position: sticky; top: 0; padding: 8px 4px; border-radius: 14px; background: var(--glass); }
+.casa-avatar-preview svg { display: block; width: 100%; height: auto; }
+.casa-avatar-groups { display: grid; gap: 10px; }
+.casa-avatar fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.casa-avatar legend { padding: 0; margin-bottom: 6px; font-size: .8rem; font-weight: 600; color: var(--quiet); }
+.casa-avatar-swatches, .casa-avatar-styles { display: flex; flex-wrap: wrap; gap: 6px; }
+.casa-swatch { width: 36px; height: 36px; padding: 0; border: 2px solid transparent; border-radius: 10px; background: var(--swatch); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); }
+.casa-swatch:hover { border-color: var(--glass-border); }
+.casa-swatch[aria-pressed="true"] { border-color: var(--accent-game); box-shadow: inset 0 0 0 2px #142a42; }
+.casa-style { min-height: 40px; padding: 6px 12px; border: 1px solid var(--glass-border); border-radius: 999px; background: var(--glass); color: var(--ink); font-size: .8rem; }
+.casa-style:hover { background: var(--glass-strong); }
+.casa-style[aria-pressed="true"] { border-color: var(--accent-game); color: var(--accent-game); background: rgba(201, 164, 74, .12); }
+.casa-avatar-actions { display: flex; justify-content: flex-end; gap: 10px; margin: 18px 0 10px; }
+@media (max-width: 860px) {
+  .casa-avatar { width: 100%; max-width: 100%; max-height: 58dvh; margin: auto 0 0; border-radius: 22px 22px 0 0; padding: 18px 16px; }
 }

@@ -1,0 +1,40 @@
+{
+  "geradoEm": "2026-12-03T15:46:17.336Z",
+  "issues": [
+    {
+      "number": 195,
+      "title": "Sockets e protocolo HTTP/1.1 na mão",
+      "state": "closed",
+      "labsTotal": 5,
+      "labsFeitos": 5
+    },
+    {
+      "number": 201,
+      "title": "Concorrência: de uma thread ao pool fixo, medido com JMeter",
+      "state": "closed",
+      "labsTotal": 14,
+      "labsFeitos": 14
+    },
+    {
+      "number": 227,
+      "title": "Quarkus: do container ao Dev Services (aulas 1 a 3)",
+      "state": "open",
+      "labsTotal": 14,
+      "labsFeitos": 0
+    },
+    {
+      "number": 243,
+      "title": "JDBC com MySQL no Docker: do docker-compose ao PreparedStatement e transações",
+      "state": "open",
+      "labsTotal": 10,
+      "labsFeitos": 0
+    },
+    {
+      "number": 246,
+      "title": "Coleções e generics: os 10 cards do Módulo 2 em labs no IntelliJ",
+      "state": "open",
+      "labsTotal": 10,
+      "labsFeitos": 0
+    }
+  ]
+}
