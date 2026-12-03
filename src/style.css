@@ -74,6 +74,17 @@ h1[tabindex="-1"]:focus { outline: none; }
 .casa-issues a { display: flex; align-items: center; gap: 8px; color: var(--ink); padding: 6px 0; }
 .casa-issues a:hover { color: var(--accent-game); }
 .casa-issues a span { color: var(--accent-game); font-variant-numeric: tabular-nums; min-width: 40px; }
+.casa-issues li { display: grid; gap: 2px; }
+.casa-issue-status { display: grid; grid-template-columns: auto auto minmax(60px, 1fr); align-items: center; gap: 10px; padding-left: 48px; font-size: .78rem; color: var(--quiet); }
+.casa-issue-status b { font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--glass-strong); color: var(--ink); }
+.casa-issues li[data-state="closed"] .casa-issue-status b { background: rgba(111, 211, 154, .18); color: #8fe3b2; }
+.casa-issue-status progress { width: 100%; height: 6px; appearance: none; border: 0; border-radius: 999px; overflow: hidden; background: var(--glass-strong); }
+.casa-issue-status progress::-webkit-progress-bar { background: var(--glass-strong); }
+.casa-issue-status progress::-webkit-progress-value { background: var(--accent-game); border-radius: 999px; }
+.casa-issue-status progress::-moz-progress-bar { background: var(--accent-game); border-radius: 999px; }
+.casa-issues li[data-state="closed"] progress::-webkit-progress-value { background: #6fd39a; }
+.casa-issues li[data-state="closed"] progress::-moz-progress-bar { background: #6fd39a; }
+.casa-snapshot { font-style: italic; }
 @media (max-width: 860px) {
   .casa-screen { grid-template-columns: minmax(0, 1fr); padding: 12px; }
   .casa-stage-wrap { min-height: 0; aspect-ratio: 4 / 3; max-height: 62dvh; }

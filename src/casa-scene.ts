@@ -1,9 +1,10 @@
 import {
   AmbientLight, Box3, Box3Helper, BoxGeometry, Color, DirectionalLight, Group, HemisphereLight,
-  InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, Object3D, OrthographicCamera, Raycaster,
+  InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, OrthographicCamera, Raycaster,
   Scene, Vector2, Vector3, WebGLRenderer,
 } from "three";
 import { CASA_OBJECTS, type CasaObjectId } from "./casa-objects";
+import { createPcScreen, type PcScreenData } from "./pc-screen";
 
 // Cena da casa: um cômodo de blocos, um personagem de caixas e móveis clicáveis.
 // Tudo aqui é visual. Nenhum estado de progresso do jogo passa por este arquivo.
@@ -24,6 +25,8 @@ export type CasaSceneOptions = {
   onArrive: (id: CasaObjectId) => void;
   onHover: (id: CasaObjectId | null) => void;
   onContextLost: () => void;
+  // Dados da tela do monitor; sem eles, a tela fica só com a cor.
+  pcScreen?: PcScreenData;
 };
 
 export type CasaScene = {
@@ -48,12 +51,12 @@ const LAYOUT: Record<CasaObjectId, ObjectLayout> = {
     build: (box) => {
       box(3, 0.12, 0.9, 2.5, 0.9, 0.5, 0x8a5a33); // tampo
       for (const [px, pz] of [[1.15, 0.15], [3.85, 0.15], [1.15, 0.85], [3.85, 0.85]]) box(0.14, 0.9, 0.14, px, 0.45, pz, 0x6b4426);
-      box(1.3, 0.8, 0.1, 2.5, 1.55, 0.25, 0x1b1f27); // moldura do monitor
-      box(1.14, 0.64, 0.02, 2.5, 1.55, 0.31, 0x3fb6a8, 0x2a8f84); // tela
-      box(0.14, 0.3, 0.14, 2.5, 1.06, 0.22, 0x1b1f27); // pé
-      box(0.9, 0.05, 0.3, 2.5, 0.99, 0.65, 0xd9dde3); // teclado
-      box(0.4, 0.55, 0.4, 3.5, 1.24, 0.35, 0x2b2f38); // gabinete
-      box(0.06, 0.06, 0.02, 3.5, 1.4, 0.56, 0x7dffb0, 0x7dffb0); // led
+      box(1.7, 1.0, 0.1, 2.4, 1.62, 0.25, 0x1b1f27); // moldura do monitor
+      box(1.56, 0.88, 0.02, 2.4, 1.62, 0.31, 0x3fb6a8, 0x2a8f84).name = "tela"; // 16:9, como o canvas
+      box(0.14, 0.3, 0.14, 2.4, 1.06, 0.22, 0x1b1f27); // pé
+      box(0.9, 0.05, 0.3, 2.4, 0.99, 0.65, 0xd9dde3); // teclado
+      box(0.4, 0.55, 0.4, 3.6, 1.24, 0.35, 0x2b2f38); // gabinete
+      box(0.06, 0.06, 0.02, 3.6, 1.4, 0.56, 0x7dffb0, 0x7dffb0); // led
       box(0.16, 0.18, 0.16, 1.5, 1.05, 0.6, 0xf2efe6); // caneca
     },
   },
@@ -237,6 +240,17 @@ export function createCasaScene(container: HTMLElement, options: CasaSceneOption
   }
   const screenMaterial = material(0x3fb6a8, 0x2a8f84);
 
+  // Tela do PC: canvas só na face da frente (+z); as outras ficam escuras.
+  const pcScreen = options.pcScreen ? createPcScreen(options.pcScreen) : null;
+  const screenMesh = objectGroups.get("pc")!.getObjectByName("tela") as Mesh | undefined;
+  let screenFace: MeshBasicMaterial | null = null;
+  if (pcScreen && screenMesh) {
+    pcScreen.texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    screenFace = new MeshBasicMaterial({ map: pcScreen.texture });
+    const edge = material(0x1b1f27);
+    screenMesh.material = [edge, edge, edge, edge, screenFace, edge];
+  }
+
   // Personagem de caixas, visual próprio.
   const hero = new Group();
   const heroBox = makeBox(hero);
@@ -336,6 +350,7 @@ export function createCasaScene(container: HTMLElement, options: CasaSceneOption
     sun.intensity = light.sun; hemi.intensity = light.hemi; lamp.intensity = light.lamp;
     (windowGlass.material as MeshLambertMaterial).emissive.setHex(light.sky);
     screenMaterial.emissive.setHex(light.lamp > 0.5 ? 0x3fb6a8 : 0x2a8f84);
+    screenFace?.color.setScalar(light.lamp > 0.5 ? 1 : 0.9); // de dia a tela brilha um pouco menos
     dirty = true;
   }
   applyDaylight();
@@ -427,6 +442,7 @@ export function createCasaScene(container: HTMLElement, options: CasaSceneOption
       hero.position.y = path.length > 0 ? Math.abs(Math.sin(walkClock * 12)) * 0.05 : 0;
       dirty = true;
     }
+    if (pcScreen?.update(Date.now())) dirty = true; // relógio: no máximo 1x por minuto
     if (dirty) { renderer.render(scene, camera); dirty = false; }
     frame = requestAnimationFrame(loop);
   }
@@ -452,6 +468,7 @@ export function createCasaScene(container: HTMLElement, options: CasaSceneOption
       container.removeEventListener("keydown", onKeyDown);
       unitBox.dispose();
       for (const item of materials.values()) item.dispose();
+      screenFace?.dispose(); pcScreen?.dispose();
       (floor.material as MeshLambertMaterial).dispose();
       (walls.material as MeshLambertMaterial).dispose();
       floor.dispose(); walls.dispose(); highlight.dispose();

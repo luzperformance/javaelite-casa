@@ -39,4 +39,6 @@ A casa é um site estático separado. Os dois lados conversam só por link, sem 
 - `src/casa-objects.ts`: objetos e seus efeitos cosméticos.
 - `src/main.ts`: painel, medidores, rota sem WebGL e diálogo do PC.
 - `src/link.ts`: contrato de link com o JavaElite.
-- `src/study-issues.ts`: issues-mãe de estudo (só links).
+- `src/study-issues.ts` e `src/study-issues.json`: issues-mãe de estudo (links e estado lido do retrato).
+- `scripts/gerar-tarefas.mjs` (`npm run tarefas`, roda no `build`): lê do GitHub, só leitura, o estado e os labs feitos de cada issue e grava `src/tarefas.json`. Usa `GITHUB_TOKEN` se existir; sem rede, mantém o retrato anterior. Atrás de proxy, rode com `NODE_USE_ENV_PROXY=1`.
+- `src/pc-screen.ts`: tela do monitor desenhada em canvas (missão, issues e relógio).
