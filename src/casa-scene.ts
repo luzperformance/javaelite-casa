@@ -4,6 +4,8 @@ import {
   Scene, Vector2, Vector3, WebGLRenderer,
 } from "three";
 import { CASA_OBJECTS, type CasaObjectId } from "./casa-objects";
+import type { HeroLook } from "./avatar";
+import { createHero, type HeroState } from "./hero";
 
 // Cena da casa: um cômodo de blocos, um personagem de caixas e móveis clicáveis.
 // Tudo aqui é visual. Nenhum estado de progresso do jogo passa por este arquivo.
@@ -12,6 +14,8 @@ const W = 12; // tiles em x
 const D = 10; // tiles em z
 const WALL_H = 4;
 const SPEED = 4; // tiles por segundo
+const USE_TIME = 1.2; // segundos com os braços à frente ao chegar num móvel
+const IDLE_STEP = 1 / 15; // parado, o personagem anima a ~15 fps
 
 type Tile = { x: number; z: number };
 type Footprint = { x: number; z: number; w: number; d: number };
@@ -21,6 +25,7 @@ type BoxFn = (w: number, h: number, d: number, x: number, y: number, z: number, 
 
 export type CasaSceneOptions = {
   reducedMotion: boolean;
+  look: HeroLook;
   onArrive: (id: CasaObjectId) => void;
   onHover: (id: CasaObjectId | null) => void;
   onContextLost: () => void;
@@ -28,6 +33,8 @@ export type CasaSceneOptions = {
 
 export type CasaScene = {
   walkTo: (id: CasaObjectId) => void;
+  setLook: (look: HeroLook) => void;
+  playUse: () => void;
   dispose: () => void;
 };
 
@@ -237,31 +244,20 @@ export function createCasaScene(container: HTMLElement, options: CasaSceneOption
   }
   const screenMaterial = material(0x3fb6a8, 0x2a8f84);
 
-  // Personagem de caixas, visual próprio.
-  const hero = new Group();
-  const heroBox = makeBox(hero);
-  const legL = new Group(); const legR = new Group(); const armL = new Group(); const armR = new Group();
-  makeBox(legL)(0.2, 0.5, 0.22, 0, -0.25, 0, 0x2c3e50);
-  makeBox(legR)(0.2, 0.5, 0.22, 0, -0.25, 0, 0x2c3e50);
-  legL.position.set(-0.12, 0.5, 0); legR.position.set(0.12, 0.5, 0);
-  heroBox(0.5, 0.55, 0.3, 0, 0.78, 0, 0xe67e22); // camiseta
-  heroBox(0.52, 0.1, 0.32, 0, 0.55, 0, 0x34495e); // cinto
-  makeBox(armL)(0.15, 0.5, 0.18, 0, -0.22, 0, 0xe67e22);
-  makeBox(armR)(0.15, 0.5, 0.18, 0, -0.22, 0, 0xe67e22);
-  armL.position.set(-0.33, 1.03, 0); armR.position.set(0.33, 1.03, 0);
-  heroBox(0.42, 0.42, 0.4, 0, 1.28, 0, 0x9c6b4e); // cabeça
-  heroBox(0.46, 0.14, 0.44, 0, 1.52, -0.01, 0x1f1a17); // cabelo
-  heroBox(0.06, 0.06, 0.02, -0.09, 1.3, 0.2, 0x111111); // olhos
-  heroBox(0.06, 0.06, 0.02, 0.09, 1.3, 0.2, 0x111111);
-  hero.add(legL, legR, armL, armR);
+  // Personagem de caixas (src/hero.ts); aqui só caminho, posição e rotação.
+  const heroModel = createHero(options.look, { reducedMotion: options.reducedMotion });
+  const hero = heroModel.group;
   scene.add(hero);
 
   let heroTile: Tile = { x: 5, z: 7 };
   hero.position.set(heroTile.x + 0.5, 0, heroTile.z + 0.5);
-  hero.rotation.y = Math.PI;
+  hero.rotation.y = 0; // três quartos para a câmera
   let path: Tile[] = [];
   let pendingObject: CasaObjectId | null = null;
-  let walkClock = 0;
+  let useLeft = 0;
+  let heroState: HeroState = "parado";
+  let heroBusy = false;
+  let idleClock = 0;
 
   const highlight = new Box3Helper(new Box3(), new Color(0xd4b55a));
   highlight.visible = false;
@@ -278,13 +274,18 @@ export function createCasaScene(container: HTMLElement, options: CasaSceneOption
     hero.rotation.y = Math.atan2(target.x - hero.position.x, target.z - hero.position.z);
   }
 
+  function playUse() {
+    useLeft = USE_TIME;
+    dirty = true;
+  }
+
   function arrive() {
-    setLimbs(0);
     const id = pendingObject;
     pendingObject = null;
     if (!id) return;
     const { x, z, w, d } = LAYOUT[id].footprint;
     face(new Vector3(x + w / 2, 0, z + d / 2));
+    playUse();
     options.onArrive(id);
   }
 
@@ -303,11 +304,6 @@ export function createCasaScene(container: HTMLElement, options: CasaSceneOption
     }
     path = found;
     return true;
-  }
-
-  function setLimbs(angle: number) {
-    legL.rotation.x = angle; legR.rotation.x = -angle;
-    armL.rotation.x = -angle; armR.rotation.x = angle;
   }
 
   // Câmera ortográfica que enquadra o cômodo inteiro em qualquer largura.
@@ -422,9 +418,19 @@ export function createCasaScene(container: HTMLElement, options: CasaSceneOption
       } else {
         hero.position.addScaledVector(target.sub(hero.position).normalize(), move);
       }
-      walkClock += dt;
-      setLimbs(path.length > 0 ? Math.sin(walkClock * 12) * 0.6 : 0);
-      hero.position.y = path.length > 0 ? Math.abs(Math.sin(walkClock * 12)) * 0.05 : 0;
+      dirty = true;
+    }
+    // Andando ou usando: quadro a quadro. Parado: ~15 fps e só com a aba visível.
+    useLeft = Math.max(0, useLeft - dt);
+    const state: HeroState = path.length > 0 ? "andando" : useLeft > 0 ? "usando" : "parado";
+    if (state !== "parado" || heroBusy || state !== heroState) {
+      heroBusy = heroModel.update(dt, state);
+      heroState = state;
+      idleClock = 0;
+      dirty = true;
+    } else if (!options.reducedMotion && !document.hidden && (idleClock += dt) >= IDLE_STEP) {
+      heroModel.update(idleClock, state);
+      idleClock = 0;
       dirty = true;
     }
     if (dirty) { renderer.render(scene, camera); dirty = false; }
@@ -439,6 +445,8 @@ export function createCasaScene(container: HTMLElement, options: CasaSceneOption
 
   return {
     walkTo,
+    setLook(look) { heroModel.setLook(look); dirty = true; },
+    playUse,
     dispose() {
       running = false;
       cancelAnimationFrame(frame);
@@ -451,6 +459,7 @@ export function createCasaScene(container: HTMLElement, options: CasaSceneOption
       canvas.removeEventListener("webglcontextlost", onContextLost);
       container.removeEventListener("keydown", onKeyDown);
       unitBox.dispose();
+      heroModel.dispose();
       for (const item of materials.values()) item.dispose();
       (floor.material as MeshLambertMaterial).dispose();
       (walls.material as MeshLambertMaterial).dispose();

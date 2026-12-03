@@ -78,3 +78,25 @@ h1[tabindex="-1"]:focus { outline: none; }
   .casa-screen { grid-template-columns: minmax(0, 1fr); padding: 12px; }
   .casa-stage-wrap { min-height: 0; aspect-ratio: 4 / 3; max-height: 62dvh; }
 }
+
+/* Personalizar: diálogo encostado à direita para a cena seguir visível como prévia. */
+.casa-avatar { width: 396px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 36px); margin: 18px 18px auto auto; padding: 24px; color: var(--ink); background: #142a42; border: 1px solid var(--glass-border); border-radius: 22px; box-shadow: var(--glass-highlight), 0 30px 90px -20px rgba(0, 0, 0, .8); }
+.casa-avatar::backdrop { background: rgba(3, 6, 9, .2); }
+.casa-avatar .dialog-heading { margin-bottom: 14px; }
+.casa-avatar-body { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 14px; align-items: start; }
+.casa-avatar-preview { position: sticky; top: 0; padding: 8px 4px; border-radius: 14px; background: var(--glass); }
+.casa-avatar-preview svg { display: block; width: 100%; height: auto; }
+.casa-avatar-groups { display: grid; gap: 10px; }
+.casa-avatar fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.casa-avatar legend { padding: 0; margin-bottom: 6px; font-size: .8rem; font-weight: 600; color: var(--quiet); }
+.casa-avatar-swatches, .casa-avatar-styles { display: flex; flex-wrap: wrap; gap: 6px; }
+.casa-swatch { width: 36px; height: 36px; padding: 0; border: 2px solid transparent; border-radius: 10px; background: var(--swatch); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); }
+.casa-swatch:hover { border-color: var(--glass-border); }
+.casa-swatch[aria-pressed="true"] { border-color: var(--accent-game); box-shadow: inset 0 0 0 2px #142a42; }
+.casa-style { min-height: 40px; padding: 6px 12px; border: 1px solid var(--glass-border); border-radius: 999px; background: var(--glass); color: var(--ink); font-size: .8rem; }
+.casa-style:hover { background: var(--glass-strong); }
+.casa-style[aria-pressed="true"] { border-color: var(--accent-game); color: var(--accent-game); background: rgba(201, 164, 74, .12); }
+.casa-avatar-actions { display: flex; justify-content: flex-end; gap: 10px; margin: 18px 0 10px; }
+@media (max-width: 860px) {
+  .casa-avatar { width: 100%; max-width: 100%; max-height: 58dvh; margin: auto 0 0; border-radius: 22px 22px 0 0; padding: 18px 16px; }
+}

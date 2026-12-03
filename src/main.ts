@@ -3,6 +3,7 @@ import { CASA_OBJECTS, type CasaObjectId } from "./casa-objects";
 import type { CasaScene } from "./casa-scene";
 import { ALL_STUDY_ISSUES_URL, STUDY_ISSUES, studyIssueUrl } from "./study-issues";
 import { javaEliteLink, readMission } from "./link";
+import { createAvatarDialog } from "./avatar";
 
 // Tela da casa. A cena 3D é carregada à parte; sem WebGL, os botões do painel
 // fazem o mesmo caminho. Nada aqui grava progresso: a casa só mostra o que o
@@ -47,6 +48,9 @@ stage.append(stageNote, hoverTag);
 
 const heading = el("h1", { id: "casa-title", tabindex: "-1" }, "Um lugar para estudar.");
 const openPcButton = el("button", { type: "button", class: "button primary casa-open-pc" }, "Abrir PC");
+const avatar = createAvatarDialog((look) => scene?.setLook(look));
+const customizeButton = el("button", { type: "button", class: "button secondary casa-customize" }, "Personalizar");
+customizeButton.addEventListener("click", avatar.open);
 const moodLabel = el("span");
 const meterBars = {
   energia: el("progress", { max: "100", "aria-label": "Energia" }),
@@ -62,6 +66,7 @@ const panel = el("aside", { class: "casa-panel", "aria-labelledby": "casa-title"
   el("p", { class: "eyebrow" }, "SUA CASA"),
   heading,
   openPcButton,
+  customizeButton,
   el("section", { class: "casa-meters", "aria-labelledby": "casa-meters-title" },
     el("h2", { id: "casa-meters-title" }, "Como você está: ", moodLabel),
     el("div", { class: "casa-meter" }, el("span", {}, "Energia"), meterBars.energia),
@@ -108,6 +113,7 @@ pcDialog.append(
 );
 
 app.append(el("main", { id: "main-content", class: "casa-screen" }, el("div", { class: "casa-stage-wrap" }, stage), panel), pcDialog);
+app.append(avatar.dialog);
 
 // Estado da tela.
 let meters: Meters = { energia: 70, animo: 70 };
@@ -167,6 +173,7 @@ if (!hasWebGL()) {
   import("./casa-scene").then(({ createCasaScene }) => {
     scene = createCasaScene(stage, {
       reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      look: avatar.look(),
       onArrive: useObject,
       onHover: (id) => {
         const object = id ? CASA_OBJECTS.find((item) => item.id === id) : null;
