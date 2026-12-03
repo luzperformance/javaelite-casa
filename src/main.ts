@@ -33,10 +33,13 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string,
 const mission = readMission(window.location.search);
 const app = document.querySelector<HTMLDivElement>("#app")!;
 
-const stage = el("div", { class: "casa-stage", tabindex: "0", "aria-label": "Cômodo da casa em 3D. Com o cômodo em foco, use W, A, S, D ou as setas para andar." });
+const stage = el("div", { class: "casa-stage", tabindex: "0", "aria-label": "Casa em 3D. Com a casa em foco, use W, A, S, D ou as setas para andar e Q ou E para girar a vista." });
 const stageNote = el("p", { class: "casa-stage-note" });
 const hoverTag = el("p", { class: "casa-hover-tag", "aria-hidden": "true", hidden: "" });
 stage.append(stageNote, hoverTag);
+const turnLeft = el("button", { type: "button", class: "casa-turn", "aria-label": "Girar a vista para a esquerda (Q)" }, "Girar ←");
+const turnRight = el("button", { type: "button", class: "casa-turn", "aria-label": "Girar a vista para a direita (E)" }, "Girar →");
+const turnButtons = el("div", { class: "casa-turn-buttons", hidden: "" }, turnLeft, turnRight);
 
 const heading = el("h1", { id: "casa-title", tabindex: "-1" }, "Um lugar para estudar.");
 const openPcButton = el("button", { type: "button", class: "button primary casa-open-pc" }, "Abrir PC");
@@ -118,7 +121,7 @@ pcDialog.append(
   el("p", { class: "subtle" }, "O computador não marca nada como feito. O progresso continua sendo o que você registra nas missões do JavaElite e o estado real das issues."),
 );
 
-app.append(el("main", { id: "main-content", class: "casa-screen" }, el("div", { class: "casa-stage-wrap" }, stage, toast), panel), pcDialog);
+app.append(el("main", { id: "main-content", class: "casa-screen" }, el("div", { class: "casa-stage-wrap" }, stage, toast, turnButtons), panel), pcDialog);
 app.append(avatar.dialog);
 
 // Estado da tela.
@@ -189,6 +192,8 @@ for (const object of CASA_OBJECTS) {
   objectList.append(el("li", {}, button));
 }
 openPcButton.addEventListener("click", openPc);
+turnLeft.addEventListener("click", () => scene?.rotateView(-1));
+turnRight.addEventListener("click", () => scene?.rotateView(1));
 closePc.addEventListener("click", () => pcDialog.close());
 window.setInterval(tickVida, 5_000);
 renderMeters();
@@ -218,9 +223,10 @@ if (!hasWebGL()) {
         hoverTag.textContent = object?.action ?? "";
         hoverTag.hidden = !object;
       },
-      onContextLost: () => { scene = null; shownMood = null; setStatus("lost"); },
+      onContextLost: () => { scene = null; shownMood = null; turnButtons.hidden = true; setStatus("lost"); },
       pcScreen: { mission, issues: STUDY_ISSUE_STATUS, snapshotAt: STUDY_SNAPSHOT_AT },
     });
+    turnButtons.hidden = false;
     setStatus("ready");
     renderMeters();
   }).catch(() => setStatus("unavailable"));
