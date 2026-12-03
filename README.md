@@ -37,6 +37,7 @@ A casa é um site estático separado. Os dois lados conversam só por link, sem 
 
 - `src/casa-scene.ts`: cena three.js (cômodo, personagem com caminhada A*/WASD, clique por raycast, luz pelo relógio local). Carregada sob demanda.
 - `src/casa-objects.ts`: objetos e seus efeitos cosméticos.
-- `src/main.ts`: painel, medidores, rota sem WebGL e diálogo do PC.
+- `src/vida.ts`: medidores de energia e ânimo, humor e acontecimentos leves da casa (só clima, sem DOM).
+- `src/main.ts`: painel, medidores, avisos, rota sem WebGL e diálogo do PC.
 - `src/link.ts`: contrato de link com o JavaElite.
 - `src/study-issues.ts`: issues-mãe de estudo (só links).

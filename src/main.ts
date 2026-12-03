@@ -3,13 +3,13 @@ import { CASA_OBJECTS, type CasaObjectId } from "./casa-objects";
 import type { CasaScene } from "./casa-scene";
 import { ALL_STUDY_ISSUES_URL, STUDY_ISSUES, studyIssueUrl } from "./study-issues";
 import { javaEliteLink, readMission } from "./link";
+import { createVida, MOOD_LABEL, type Mood, type VidaNotice } from "./vida";
 
 // Tela da casa. A cena 3D é carregada à parte; sem WebGL, os botões do painel
 // fazem o mesmo caminho. Nada aqui grava progresso: a casa só mostra o que o
 // JavaElite mandou no link e devolve a pessoa para lá.
 
-type Meters = { energia: number; animo: number };
-const DECAY_MS = 20_000;
+const TOAST_MS = 6_000;
 const JAVAELITE_URL = import.meta.env.VITE_JAVAELITE_URL as string | undefined;
 
 function hasWebGL() {
@@ -18,16 +18,6 @@ function hasWebGL() {
   } catch {
     return false;
   }
-}
-
-function clamp(value: number) { return Math.max(0, Math.min(100, value)); }
-
-function mood(meters: Meters) {
-  const lowest = Math.min(meters.energia, meters.animo);
-  if (lowest >= 70) return "Bem-disposto";
-  if (lowest >= 40) return "Tranquilo";
-  if (lowest >= 15) return "Cansado";
-  return "Precisando de uma pausa";
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, ...children: (Node | string)[]) {
@@ -53,6 +43,8 @@ const meterBars = {
   animo: el("progress", { max: "100", "aria-label": "Ânimo" }),
 };
 const message = el("p", { class: "casa-message", role: "status" }, "Clique no chão para andar ou num móvel para usá-lo.");
+// Aviso dos acontecimentos: fica sempre no DOM para o leitor de tela ouvir.
+const toast = el("p", { class: "casa-toast", role: "status", "aria-live": "polite", "data-visible": "false" });
 const objectList = el("ul", { class: "casa-objects" });
 const backLink = JAVAELITE_URL
   ? el("a", { class: "text-button casa-back", href: javaEliteLink(JAVAELITE_URL, null) }, "← Voltar ao JavaElite")
@@ -107,16 +99,38 @@ pcDialog.append(
   el("p", { class: "subtle" }, "O computador não marca nada como feito. O progresso continua sendo o que você registra nas missões do JavaElite e o estado real das issues."),
 );
 
-app.append(el("main", { id: "main-content", class: "casa-screen" }, el("div", { class: "casa-stage-wrap" }, stage), panel), pcDialog);
+app.append(el("main", { id: "main-content", class: "casa-screen" }, el("div", { class: "casa-stage-wrap" }, stage, toast), panel), pcDialog);
 
 // Estado da tela.
-let meters: Meters = { energia: 70, animo: 70 };
+const vida = createVida(Date.now());
 let scene: CasaScene | null = null;
+let shownMood: Mood | null = null;
+let toastTimer = 0;
 
 function renderMeters() {
+  const meters = vida.meters();
   meterBars.energia.value = meters.energia;
   meterBars.animo.value = meters.animo;
-  moodLabel.textContent = mood(meters);
+  const mood = vida.mood();
+  moodLabel.textContent = MOOD_LABEL[mood];
+  if (mood !== shownMood && scene) { scene.setMood(mood); shownMood = mood; }
+}
+
+function showToast(notice: VidaNotice) {
+  window.clearTimeout(toastTimer);
+  toast.dataset.kind = notice.kind;
+  toast.textContent = notice.text;
+  toast.dataset.visible = "true";
+  toastTimer = window.setTimeout(() => {
+    toast.dataset.visible = "false";
+    toastTimer = window.setTimeout(() => { toast.textContent = ""; }, 400);
+  }, TOAST_MS);
+}
+
+function tickVida() {
+  const notice = vida.tick(Date.now());
+  if (notice) showToast(notice);
+  renderMeters();
 }
 
 function setStatus(status: "loading" | "ready" | "unavailable" | "lost") {
@@ -139,7 +153,7 @@ function useObject(id: CasaObjectId) {
   const object = CASA_OBJECTS.find((item) => item.id === id)!;
   message.textContent = object.message;
   if (id === "pc") { openPc(); return; }
-  meters = { energia: clamp(meters.energia + (object.effect.energia ?? 0)), animo: clamp(meters.animo + (object.effect.animo ?? 0)) };
+  vida.use(object.effect);
   renderMeters();
 }
 
@@ -156,8 +170,18 @@ for (const object of CASA_OBJECTS) {
 }
 openPcButton.addEventListener("click", openPc);
 closePc.addEventListener("click", () => pcDialog.close());
-window.setInterval(() => { meters = { energia: clamp(meters.energia - 1), animo: clamp(meters.animo - 1) }; renderMeters(); }, DECAY_MS);
+window.setInterval(tickVida, 5_000);
 renderMeters();
+
+// Atalhos de teste, só no modo de desenvolvimento.
+if (import.meta.env.DEV) {
+  Object.assign(window, {
+    __casaDebug: {
+      setMeters: (energia: number, animo: number) => { vida.set({ energia, animo }); tickVida(); },
+      showEvent: () => showToast(vida.nextEvent()),
+    },
+  });
+}
 heading.focus();
 
 if (!hasWebGL()) {
@@ -173,8 +197,9 @@ if (!hasWebGL()) {
         hoverTag.textContent = object?.action ?? "";
         hoverTag.hidden = !object;
       },
-      onContextLost: () => { scene = null; setStatus("lost"); },
+      onContextLost: () => { scene = null; shownMood = null; setStatus("lost"); },
     });
     setStatus("ready");
+    renderMeters();
   }).catch(() => setStatus("unavailable"));
 }

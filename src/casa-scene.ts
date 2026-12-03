@@ -1,9 +1,10 @@
 import {
   AmbientLight, Box3, Box3Helper, BoxGeometry, Color, DirectionalLight, Group, HemisphereLight,
-  InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, Object3D, OrthographicCamera, Raycaster,
+  InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, Object3D, OrthographicCamera, PointLight, Raycaster,
   Scene, Vector2, Vector3, WebGLRenderer,
 } from "three";
 import { CASA_OBJECTS, type CasaObjectId } from "./casa-objects";
+import type { Mood } from "./vida";
 
 // Cena da casa: um cômodo de blocos, um personagem de caixas e móveis clicáveis.
 // Tudo aqui é visual. Nenhum estado de progresso do jogo passa por este arquivo.
@@ -28,6 +29,7 @@ export type CasaSceneOptions = {
 
 export type CasaScene = {
   walkTo: (id: CasaObjectId) => void;
+  setMood: (mood: Mood) => void;
   dispose: () => void;
 };
 
@@ -143,13 +145,39 @@ function findPath(from: Tile, to: Tile, blocked: Set<number>): Tile[] | null {
   return null;
 }
 
-// Luz e céu acompanham o relógio de quem joga: manhã clara, noite com abajur.
-function daylight(hour: number) {
-  if (hour >= 7 && hour < 17) return { sky: 0x9fd3f0, sun: 1.1, hemi: 0.9, lamp: 0 };
-  if (hour >= 17 && hour < 19) return { sky: 0xf2a65a, sun: 0.7, hemi: 0.7, lamp: 0.4 };
-  if (hour >= 5 && hour < 7) return { sky: 0xf6c58f, sun: 0.6, hemi: 0.7, lamp: 0.3 };
-  return { sky: 0x14213a, sun: 0.15, hemi: 0.35, lamp: 0.9 };
+// Luz e céu acompanham o relógio de quem joga, minuto a minuto: noite, amanhecer,
+// dia, entardecer e noite de novo, com transições suaves entre eles.
+type Daylight = { sky: number; sun: number; hemi: number; lamp: number };
+const NIGHT: Daylight = { sky: 0x14213a, sun: 0.15, hemi: 0.35, lamp: 0.9 };
+const DAWN: Daylight = { sky: 0xf6c58f, sun: 0.6, hemi: 0.7, lamp: 0.3 };
+const DAY: Daylight = { sky: 0x9fd3f0, sun: 1.1, hemi: 0.9, lamp: 0 };
+const DUSK: Daylight = { sky: 0xf2a65a, sun: 0.7, hemi: 0.7, lamp: 0.45 };
+const DAY_CURVE: [number, Daylight][] = [
+  [0, NIGHT], [4.75 * 60, NIGHT], [6 * 60, DAWN], [7.75 * 60, DAY],
+  [16.5 * 60, DAY], [18 * 60, DUSK], [19.5 * 60, NIGHT], [24 * 60, NIGHT],
+];
+const skyA = new Color();
+const skyB = new Color();
+function daylight(minute: number): Daylight {
+  const m = ((minute % 1440) + 1440) % 1440;
+  let i = 0;
+  while (i < DAY_CURVE.length - 2 && m >= DAY_CURVE[i + 1][0]) i += 1;
+  const [m0, a] = DAY_CURVE[i];
+  const [m1, b] = DAY_CURVE[i + 1];
+  const raw = (m - m0) / (m1 - m0);
+  const t = raw * raw * (3 - 2 * raw); // suaviza as pontas
+  const mix = (x: number, y: number) => x + (y - x) * t;
+  return { sky: skyA.setHex(a.sky).lerp(skyB.setHex(b.sky), t).getHex(), sun: mix(a.sun, b.sun), hemi: mix(a.hemi, b.hemi), lamp: mix(a.lamp, b.lamp) };
 }
+
+// Como a planta fica em cada humor: altura, inclinação e quanto amarela.
+const PLANT_MOOD: Record<Mood, { grow: number; tilt: number; wilt: number; glow: number }> = {
+  bem: { grow: 1.12, tilt: 0, wilt: 0, glow: 0.12 },
+  tranquilo: { grow: 1, tilt: 0.04, wilt: 0, glow: 0 },
+  cansado: { grow: 0.86, tilt: 0.22, wilt: 0.4, glow: 0 },
+  pausa: { grow: 0.72, tilt: 0.42, wilt: 0.72, glow: 0 },
+};
+const WILT_COLOR = new Color(0xb59a3c);
 
 export function createCasaScene(container: HTMLElement, options: CasaSceneOptions): CasaScene {
   const renderer = new WebGLRenderer({ antialias: true });
@@ -236,6 +264,70 @@ export function createCasaScene(container: HTMLElement, options: CasaSceneOption
     for (let tx = x; tx < x + w; tx += 1) for (let tz = z; tz < z + d; tz += 1) blocked.add(tileKey({ x: tx, z: tz }));
   }
   const screenMaterial = material(0x3fb6a8, 0x2a8f84);
+
+  // Abajur: luz quente perto do PC que acende quando escurece.
+  const deskLamp = new PointLight(0xffb867, 0, 8, 1.5);
+  const pcBounds = new Box3().setFromObject(objectGroups.get("pc")!);
+  deskLamp.position.set((pcBounds.min.x + pcBounds.max.x) / 2, pcBounds.max.y + 0.9, pcBounds.max.z + 0.8);
+  scene.add(deskLamp);
+
+  // Planta que acompanha o humor. Pega as partes verdes do grupo dela, sem
+  // depender de posições, e as põe num pivô na base da folhagem.
+  const plantGroup = objectGroups.get("planta");
+  const plantPivot = new Group();
+  const foliage: { material: MeshLambertMaterial; base: Color }[] = [];
+  if (plantGroup) {
+    const hsl = { h: 0, s: 0, l: 0 };
+    const green = plantGroup.children.filter((child): child is Mesh => {
+      if (!(child instanceof Mesh)) return false;
+      (child.material as MeshLambertMaterial).color.getHSL(hsl);
+      return hsl.h > 0.2 && hsl.h < 0.45 && hsl.s > 0.2;
+    });
+    if (green.length > 0) {
+      const pivot = new Vector3(0, Infinity, 0);
+      for (const mesh of green) {
+        pivot.x += mesh.position.x / green.length;
+        pivot.z += mesh.position.z / green.length;
+        pivot.y = Math.min(pivot.y, mesh.position.y - mesh.scale.y / 2);
+      }
+      plantPivot.position.copy(pivot);
+      plantGroup.add(plantPivot);
+      for (const mesh of green) {
+        const own = (mesh.material as MeshLambertMaterial).clone();
+        mesh.material = own;
+        foliage.push({ material: own, base: own.color.clone() });
+        mesh.position.sub(pivot);
+        plantPivot.add(mesh);
+      }
+    }
+  }
+  const plantNow = { ...PLANT_MOOD.tranquilo };
+  let plantTarget = PLANT_MOOD.tranquilo;
+  function drawPlant() {
+    plantPivot.scale.set(0.9 + plantNow.grow * 0.1, plantNow.grow, 0.9 + plantNow.grow * 0.1);
+    plantPivot.rotation.set(plantNow.tilt * 0.5, 0, plantNow.tilt);
+    for (const leaf of foliage) leaf.material.color.copy(leaf.base).lerp(WILT_COLOR, plantNow.wilt).offsetHSL(0, plantNow.glow, plantNow.glow * 0.4);
+    if (hovered === "planta" && plantGroup) highlight.box.setFromObject(plantGroup).expandByScalar(0.05);
+    dirty = true;
+  }
+  // Aproxima a planta do humor atual; devolve false quando já chegou.
+  function stepPlant(dt: number) {
+    let moving = false;
+    for (const key of ["grow", "tilt", "wilt", "glow"] as const) {
+      const diff = plantTarget[key] - plantNow[key];
+      if (Math.abs(diff) < 0.002) { plantNow[key] = plantTarget[key]; continue; }
+      plantNow[key] += diff * Math.min(1, dt * 1.5);
+      moving = true;
+    }
+    if (moving) drawPlant();
+    return moving;
+  }
+  let plantMoving = false;
+  function setMood(mood: Mood) {
+    plantTarget = PLANT_MOOD[mood];
+    if (options.reducedMotion) { Object.assign(plantNow, plantTarget); drawPlant(); }
+    else plantMoving = true;
+  }
 
   // Personagem de caixas, visual próprio.
   const hero = new Group();
@@ -331,9 +423,11 @@ export function createCasaScene(container: HTMLElement, options: CasaSceneOption
   observer.observe(container);
 
   function applyDaylight() {
-    const light = daylight(new Date().getHours());
+    const now = new Date();
+    const light = daylight(now.getHours() * 60 + now.getMinutes());
     scene.background = new Color(light.sky);
     sun.intensity = light.sun; hemi.intensity = light.hemi; lamp.intensity = light.lamp;
+    deskLamp.intensity = light.lamp * 6;
     (windowGlass.material as MeshLambertMaterial).emissive.setHex(light.sky);
     screenMaterial.emissive.setHex(light.lamp > 0.5 ? 0x3fb6a8 : 0x2a8f84);
     dirty = true;
@@ -427,6 +521,7 @@ export function createCasaScene(container: HTMLElement, options: CasaSceneOption
       hero.position.y = path.length > 0 ? Math.abs(Math.sin(walkClock * 12)) * 0.05 : 0;
       dirty = true;
     }
+    if (plantMoving) plantMoving = stepPlant(dt);
     if (dirty) { renderer.render(scene, camera); dirty = false; }
     frame = requestAnimationFrame(loop);
   }
@@ -439,6 +534,7 @@ export function createCasaScene(container: HTMLElement, options: CasaSceneOption
 
   return {
     walkTo,
+    setMood,
     dispose() {
       running = false;
       cancelAnimationFrame(frame);
@@ -452,6 +548,7 @@ export function createCasaScene(container: HTMLElement, options: CasaSceneOption
       container.removeEventListener("keydown", onKeyDown);
       unitBox.dispose();
       for (const item of materials.values()) item.dispose();
+      for (const leaf of foliage) leaf.material.dispose();
       (floor.material as MeshLambertMaterial).dispose();
       (walls.material as MeshLambertMaterial).dispose();
       floor.dispose(); walls.dispose(); highlight.dispose();
