@@ -1,7 +1,9 @@
 import "./style.css";
 import { CASA_OBJECTS, type CasaObjectId } from "./casa-objects";
 import type { CasaScene } from "./casa-scene";
-import { ALL_STUDY_ISSUES_URL, STUDY_ISSUES, studyIssueUrl } from "./study-issues";
+import {
+  ALL_STUDY_ISSUES_URL, STUDY_ISSUE_STATUS, STUDY_SNAPSHOT_AT, formatSnapshotDate, issueStateLabel, studyIssueUrl,
+} from "./study-issues";
 import { javaEliteLink, readMission } from "./link";
 import { createVida, MOOD_LABEL, type Mood, type VidaNotice } from "./vida";
 
@@ -82,10 +84,21 @@ const tracksSection = el("section", { class: "casa-pc-section" },
   el("p", {}, "Veja o mapa de tickets e escolha outra missão disponível."),
 );
 if (JAVAELITE_URL) tracksSection.append(el("a", { class: "button secondary", href: javaEliteLink(JAVAELITE_URL, "trilhas") }, "Abrir trilhas"));
+// Issues com o retrato do GitHub tirado no build: estado e labs X de Y.
 const issueList = el("ul", { class: "casa-issues" });
-for (const issue of STUDY_ISSUES) {
-  issueList.append(el("li", {}, el("a", { href: studyIssueUrl(issue), target: "_blank", rel: "noreferrer" }, el("span", {}, `#${issue.number}`), issue.title, " ↗")));
+for (const issue of STUDY_ISSUE_STATUS) {
+  const known = issue.labsTotal !== null && issue.labsFeitos !== null;
+  const labs = known ? `labs ${issue.labsFeitos} de ${issue.labsTotal}` : "labs sem informação";
+  const bar = el("progress", { max: String(Math.max(issue.labsTotal ?? 0, 1)), "aria-label": `#${issue.number}: ${labs}` });
+  bar.value = issue.labsFeitos ?? 0;
+  issueList.append(el("li", { "data-state": issue.state },
+    el("a", { href: studyIssueUrl(issue), target: "_blank", rel: "noreferrer" }, el("span", {}, `#${issue.number}`), issue.title, " ↗"),
+    el("div", { class: "casa-issue-status" }, el("b", {}, issueStateLabel(issue.state)), el("small", {}, labs), bar),
+  ));
 }
+const snapshotNote = STUDY_SNAPSHOT_AT
+  ? `Retrato do GitHub atualizado em ${formatSnapshotDate(STUDY_SNAPSHOT_AT)}. Só leitura: o jogo não muda nem concede esse andamento.`
+  : "Não deu para ler o GitHub quando esta casa foi gerada. Abra as issues para ver o estado real.";
 pcDialog.append(
   el("div", { class: "dialog-heading" }, el("div", {}, el("p", { class: "eyebrow" }, "COMPUTADOR"), el("h2", { id: "casa-pc-title" }, "O que vamos estudar?")), closePc),
   missionSection,
@@ -93,6 +106,7 @@ pcDialog.append(
   el("section", { class: "casa-pc-section" },
     el("h3", {}, "Labs de estudo no GitHub"),
     el("p", {}, "Cada issue tem os labs para rodar no IntelliJ. O andamento fica no GitHub."),
+    el("p", { class: "subtle casa-snapshot" }, snapshotNote),
     issueList,
     el("a", { class: "text-button", href: ALL_STUDY_ISSUES_URL, target: "_blank", rel: "noreferrer" }, "Ver todas as issues de estudo ↗"),
   ),
@@ -198,6 +212,7 @@ if (!hasWebGL()) {
         hoverTag.hidden = !object;
       },
       onContextLost: () => { scene = null; shownMood = null; setStatus("lost"); },
+      pcScreen: { mission, issues: STUDY_ISSUE_STATUS, snapshotAt: STUDY_SNAPSHOT_AT },
     });
     setStatus("ready");
     renderMeters();
