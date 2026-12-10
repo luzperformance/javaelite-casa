@@ -1,0 +1,92 @@
+name: Deploy casa na VPS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency:
+  group: javaelite-casa-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: deploy
+    permissions:
+      contents: read
+    env:
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+      DEPLOY_PATH: /opt/javaelite-casa
+      CASA_HOST: casa.transformandoemsaude.com
+      TRAEFIK_NETWORK: luzperf-proxy
+      TRAEFIK_CERTRESOLVER: letsencrypt
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Build
+        env:
+          VITE_JAVAELITE_URL: https://transformandoemsaude.com/
+          # Token só de leitura de issues do JavaElite (privado). Sem ele, o PC
+          # mostra o retrato de tarefas que estiver no repo.
+          GITHUB_TOKEN: ${{ secrets.ISSUES_TOKEN }}
+        run: |
+          npm ci
+          npm run build
+
+      - name: Smoke-test the image
+        run: |
+          docker build -f deploy/Dockerfile -t javaelite-casa:ci .
+          docker run --rm -d --name casa-ci -p 127.0.0.1:8080:80 javaelite-casa:ci
+          trap 'docker rm -f casa-ci >/dev/null 2>&1 || true' EXIT
+          for i in {1..15}; do
+            curl -fsS http://127.0.0.1:8080/ | grep -q 'Casa do JavaElite' && exit 0
+            sleep 1
+          done
+          exit 1
+
+      - name: Configure SSH
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          # Linhas de `ssh-keyscan` lidas no console da própria VPS.
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' | sed 's/\\n/\n/g' > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh-keygen -F "$VPS_HOST" -f ~/.ssh/known_hosts >/dev/null
+
+      - name: Upload and start the release
+        run: |
+          release="${DEPLOY_PATH}.release-${GITHUB_SHA}"
+          ssh "$VPS_USER@$VPS_HOST" "rm -rf '$release' && install -d -m 0750 '$release'"
+          tar -czf - dist deploy compose.vps.yml | ssh "$VPS_USER@$VPS_HOST" "tar -xzf - -C '$release'"
+          ssh "$VPS_USER@$VPS_HOST" bash -s -- "$release" "$DEPLOY_PATH" "$CASA_HOST" "$TRAEFIK_NETWORK" "$TRAEFIK_CERTRESOLVER" <<'EOF'
+          set -euo pipefail
+          release="$1"; target="$2"
+          printf 'CASA_HOST=%s\nTRAEFIK_NETWORK=%s\nTRAEFIK_CERTRESOLVER=%s\n' "$3" "$4" "$5" > "$release/.env"
+          cd "$release"
+          docker compose --project-name javaelite-casa -f compose.vps.yml up -d --build --force-recreate --remove-orphans
+          for i in {1..30}; do
+            [[ "$(docker inspect -f '{{.State.Health.Status}}' javaelite-casa-casa-1)" == healthy ]] && break
+            [[ $i == 30 ]] && { docker logs javaelite-casa-casa-1; exit 1; }
+            sleep 2
+          done
+          # Guarda a release anterior para voltar atrás.
+          if [[ -d "$target" ]]; then rm -rf "$target.previous"; mv "$target" "$target.previous"; fi
+          mv "$release" "$target"
+          EOF
+
+      - name: Verify public HTTPS
+        run: |
+          for i in {1..18}; do
+            curl -fsS --max-time 15 "https://$CASA_HOST/" | grep -q 'Casa do JavaElite' && exit 0
+            sleep 10
+          done
+          exit 1

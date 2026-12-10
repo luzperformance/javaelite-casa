@@ -1,0 +1,29 @@
+# Casa na VPS do JavaElite, atrás do Traefik que já existe. Sem portas publicadas.
+services:
+  casa:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+    image: javaelite-casa:local
+    restart: unless-stopped
+    networks:
+      - traefik
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: ${TRAEFIK_NETWORK:?configure TRAEFIK_NETWORK}
+      traefik.http.routers.javaelite-casa.rule: Host(`${CASA_HOST:?configure CASA_HOST}`)
+      traefik.http.routers.javaelite-casa.entrypoints: websecure
+      traefik.http.routers.javaelite-casa.tls: "true"
+      traefik.http.routers.javaelite-casa.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      traefik.http.routers.javaelite-casa.service: javaelite-casa
+      traefik.http.services.javaelite-casa.loadbalancer.server.port: "80"
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+networks:
+  traefik:
+    external: true
+    name: ${TRAEFIK_NETWORK:?configure TRAEFIK_NETWORK}

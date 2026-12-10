@@ -43,3 +43,9 @@ A casa é um site estático separado. Os dois lados conversam só por link, sem 
 - `src/study-issues.ts` e `src/study-issues.json`: issues-mãe de estudo (links e estado lido do retrato).
 - `scripts/gerar-tarefas.mjs` (`npm run tarefas`, roda no `build`): lê do GitHub, só leitura, o estado e os labs feitos de cada issue e grava `src/tarefas.json`. Usa `GITHUB_TOKEN` se existir; sem rede, mantém o retrato anterior. Atrás de proxy, rode com `NODE_USE_ENV_PROXY=1`.
 - `src/pc-screen.ts`: tela do monitor desenhada em canvas (missão, issues e relógio).
+
+## Deploy
+
+Todo push na `main` roda `.github/workflows/deploy-vps.yml`: build, teste da imagem nginx, envio para `/opt/javaelite-casa` na VPS do JavaElite e verificação em `https://casa.transformandoemsaude.com/`. O container entra na rede do Traefik já existente, sem portas publicadas. A release anterior fica em `/opt/javaelite-casa.previous`.
+
+Secrets do environment `deploy` neste repo: `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` (os mesmos do JavaElite), `VPS_KNOWN_HOSTS` (saída de `ssh-keyscan` lida no console da VPS) e, opcional, `ISSUES_TOKEN` (leitura das issues do JavaElite para o PC).
