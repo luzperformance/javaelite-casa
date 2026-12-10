@@ -92,16 +92,20 @@ const tracksSection = el("section", { class: "casa-pc-section" },
   el("p", {}, "Veja o mapa de tickets e escolha outra missão disponível."),
 );
 if (JAVAELITE_URL) tracksSection.append(el("a", { class: "button secondary", href: javaEliteLink(JAVAELITE_URL, "trilhas") }, "Abrir trilhas"));
-// Issues com o retrato do GitHub tirado no build: estado e labs X de Y.
+// Issues com o retrato do GitHub tirado no build: estado e, se houver, labs X de Y.
 const issueList = el("ul", { class: "casa-issues" });
 for (const issue of STUDY_ISSUE_STATUS) {
   const known = issue.labsTotal !== null && issue.labsFeitos !== null;
-  const labs = known ? `labs ${issue.labsFeitos} de ${issue.labsTotal}` : "labs sem informação";
-  const bar = el("progress", { max: String(Math.max(issue.labsTotal ?? 0, 1)), "aria-label": `#${issue.number}: ${labs}` });
-  bar.value = issue.labsFeitos ?? 0;
+  const status = el("div", { class: "casa-issue-status" }, el("b", {}, issueStateLabel(issue.state)));
+  if (known) {
+    const labs = `labs ${issue.labsFeitos} de ${issue.labsTotal}`;
+    const bar = el("progress", { max: String(Math.max(issue.labsTotal ?? 0, 1)), "aria-label": `#${issue.number}: ${labs}` });
+    bar.value = issue.labsFeitos ?? 0;
+    status.append(el("small", {}, labs), bar);
+  }
   issueList.append(el("li", { "data-state": issue.state },
     el("a", { href: studyIssueUrl(issue), target: "_blank", rel: "noreferrer" }, el("span", {}, `#${issue.number}`), issue.title, " ↗"),
-    el("div", { class: "casa-issue-status" }, el("b", {}, issueStateLabel(issue.state)), el("small", {}, labs), bar),
+    status,
   ));
 }
 const snapshotNote = STUDY_SNAPSHOT_AT

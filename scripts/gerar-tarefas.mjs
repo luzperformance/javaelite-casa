@@ -1,4 +1,6 @@
 // Gera src/tarefas.json com um retrato das issues-mãe de estudo no GitHub.
+// A casa é pública: o retrato guarda só aberta/fechada. Título vem de
+// study-issues.json e a contagem de labs do repo privado não é publicada.
 // Só leitura: um GET por issue na API REST. Usa GITHUB_TOKEN (ou GH_TOKEN) se
 // existir, para repo privado. Sem rede, não quebra o build: mantém o retrato
 // anterior ou grava um com estado "desconhecido".
@@ -31,27 +33,14 @@ async function get(url, withToken) {
   return fetch(url, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
 }
 
-// Labs: sub-issues quando o GitHub informa; senão, checkboxes do corpo.
-function countLabs(issue) {
-  const summary = issue.sub_issues_summary;
-  if (summary && summary.total > 0) return { labsTotal: summary.total, labsFeitos: summary.completed };
-  const boxes = [...(issue.body ?? "").matchAll(/^\s*[-*] \[( |x|X)\]/gm)];
-  return { labsTotal: boxes.length, labsFeitos: boxes.filter((box) => box[1] !== " ").length };
-}
-
-async function fetchIssue({ number }) {
+async function fetchIssue({ number, title }) {
   const url = `https://api.github.com/repos/${source.repo}/issues/${number}`;
   let response = await get(url, Boolean(token));
   // Token sem acesso a este repo: tenta sem ele (repo público).
   if (token && (response.status === 401 || response.status === 403)) response = await get(url, false);
   if (!response.ok) throw new Error(`#${number}: HTTP ${response.status}`);
   const issue = await response.json();
-  return {
-    number,
-    title: String(issue.title).replace(/^\[Estudo\]\s*/i, ""),
-    state: issue.state === "closed" ? "closed" : "open",
-    ...countLabs(issue),
-  };
+  return { number, title, state: issue.state === "closed" ? "closed" : "open", labsTotal: null, labsFeitos: null };
 }
 
 function unknown({ number, title }) {
