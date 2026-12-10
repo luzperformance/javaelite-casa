@@ -29,15 +29,21 @@ jobs:
         with:
           node-version: 22
 
+      - name: Install
+        run: npm ci
+
+      # Só este passo vê o token, e ele roda um script sem dependências.
+      # Sem o token, o PC mostra o retrato de tarefas que estiver no repo.
+      - name: Snapshot study issues
+        env:
+          GITHUB_TOKEN: ${{ secrets.ISSUES_TOKEN }}
+        run: node scripts/gerar-tarefas.mjs
+
+      # O build roda gerar-tarefas de novo, já sem token: ele mantém o retrato acima.
       - name: Build
         env:
           VITE_JAVAELITE_URL: https://transformandoemsaude.com/
-          # Token só de leitura de issues do JavaElite (privado). Sem ele, o PC
-          # mostra o retrato de tarefas que estiver no repo.
-          GITHUB_TOKEN: ${{ secrets.ISSUES_TOKEN }}
-        run: |
-          npm ci
-          npm run build
+        run: npm run build
 
       - name: Smoke-test the image
         run: |
@@ -70,23 +76,51 @@ jobs:
           ssh "$VPS_USER@$VPS_HOST" bash -s -- "$release" "$DEPLOY_PATH" "$CASA_HOST" "$TRAEFIK_NETWORK" "$TRAEFIK_CERTRESOLVER" <<'EOF'
           set -euo pipefail
           release="$1"; target="$2"
+          compose() { docker compose --project-name javaelite-casa -f compose.vps.yml "$@"; }
+          healthy() {
+            for i in {1..30}; do
+              [[ "$(docker inspect -f '{{.State.Health.Status}}' javaelite-casa-casa-1 2>/dev/null)" == healthy ]] && return 0
+              sleep 2
+            done
+            docker logs --tail 50 javaelite-casa-casa-1 || true
+            return 1
+          }
+          # Falhou antes de promover: volta a release que estava no ar e apaga a nova.
+          rollback() {
+            if [[ -f "$target/compose.vps.yml" ]]; then
+              (cd "$target" && compose up -d --build --force-recreate --remove-orphans) || true
+            fi
+            rm -rf "$release"
+          }
+          trap rollback ERR
           printf 'CASA_HOST=%s\nTRAEFIK_NETWORK=%s\nTRAEFIK_CERTRESOLVER=%s\n' "$3" "$4" "$5" > "$release/.env"
           cd "$release"
-          docker compose --project-name javaelite-casa -f compose.vps.yml up -d --build --force-recreate --remove-orphans
-          for i in {1..30}; do
-            [[ "$(docker inspect -f '{{.State.Health.Status}}' javaelite-casa-casa-1)" == healthy ]] && break
-            [[ $i == 30 ]] && { docker logs javaelite-casa-casa-1; exit 1; }
-            sleep 2
-          done
+          compose up -d --build --force-recreate --remove-orphans
+          healthy
+          trap - ERR
           # Guarda a release anterior para voltar atrás.
           if [[ -d "$target" ]]; then rm -rf "$target.previous"; mv "$target" "$target.previous"; fi
           mv "$release" "$target"
           EOF
 
       - name: Verify public HTTPS
+        id: verify
         run: |
           for i in {1..18}; do
             curl -fsS --max-time 15 "https://$CASA_HOST/" | grep -q 'Casa do JavaElite' && exit 0
             sleep 10
           done
           exit 1
+
+      # HTTPS público falhou depois da troca: põe a release anterior de volta.
+      - name: Roll back to the previous release
+        if: failure() && steps.verify.outcome == 'failure'
+        run: |
+          ssh "$VPS_USER@$VPS_HOST" bash -s -- "$DEPLOY_PATH" <<'EOF'
+          set -euo pipefail
+          target="$1"
+          [[ -d "$target.previous" ]] || { echo "Sem release anterior para voltar."; exit 1; }
+          rm -rf "$target.failed"; mv "$target" "$target.failed"; mv "$target.previous" "$target"
+          cd "$target"
+          docker compose --project-name javaelite-casa -f compose.vps.yml up -d --build --force-recreate --remove-orphans
+          EOF
